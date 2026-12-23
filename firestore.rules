@@ -1,0 +1,252 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// for the Suga World Gift Store e-commerce application:
+//
+// Collection: admins
+// Document ID: {uid} (Firebase Auth UID of the administrator)
+// Fields:
+//   - active: bool (optional; treated as active unless explicitly false)
+//   - email / name / role: optional metadata provisioned via Console/Admin SDK
+//
+// Collection: products
+// Document ID: {productId} (auto-generated Firestore ID)
+// Fields:
+//   - name: string (required, 1..180 chars) - Product title
+//   - sku: string (required, 0..64 chars) - SKU identifier
+//   - description: string (required, 0..5000 chars) - Product description
+//   - price: number (required, >= 0) - Product price
+//   - categoryId: string (required, 1..100 chars) - Category document/slug ID
+//   - categoryName: string (required, 0..120 chars) - Denormalized category name
+//   - images: list (required, size <= 15) - Image URLs
+//   - inStock: bool (required) - Stock availability flag
+//   - featured: bool (required) - Featured catalog flag
+//   - tags: list (required, size <= 20) - Search/filter tags
+//   - createdAt: timestamp (optional on manual seed, immutable on update)
+//   - updatedAt: timestamp (optional) - Last modification timestamp
+//
+// Collection: categories
+// Document ID: {categoryId} (slug ID)
+// Fields (full category document, or { hidden: true } tombstone for defaults):
+//   - name: string (required for full doc, 1..120 chars) - Display name
+//   - shortName: string (optional, 0..120 chars) - Abbreviated nav label
+//   - slug: string (required for full doc, 1..120 chars) - URL slug
+//   - description: string (required for full doc, 0..2000 chars) - Category summary
+//   - subItems: list (required for full doc, size <= 30) - Sub-category labels
+//   - icon: string (required for full doc, 1..64 chars) - Lucide icon key
+//   - order: number (required for full doc, >= 0) - Display sort order
+//   - hidden: bool (required) - Soft-hide flag for default categories
+//   - updatedAt: timestamp (optional) - Last modification timestamp
+//
+// Collection: settings
+// Document ID: {docId} (e.g., 'store')
+// Fields:
+//   - instagramUrl: string (optional, 0..500 chars, empty or http/https URL)
+//   - whatsappNumber: string (optional, 0..20 digits)
+//   - announcementText: string (optional, 0..300 chars)
+//   - storeEmail: string (optional, 0..160 chars, empty or valid email)
+//   - storeAddress: string (optional, 0..500 chars)
+//   - updatedAt: timestamp (optional) - Last modification timestamp
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document by UID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the authenticated user is an active administrator.
+    // Authority is derived exclusively from the server-managed admins/{uid} doc.
+    function isAdmin() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('active', true) != false;
+    }
+
+    // Validate required fields exist on the incoming document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate the incoming document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields were not added, removed, or modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate a string field's type and inclusive length bounds
+    function validStringLength(data, field, minLen, maxLen) {
+      return data[field] is string
+        && data[field].size() >= minLen
+        && data[field].size() <= maxLen;
+    }
+
+    // Validate an optional string field if present
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data)
+        || (data[field] is string
+            && data[field].size() >= minLen
+            && data[field].size() <= maxLen);
+    }
+
+    // Validate a list field's type and maximum size
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Validate HTTP/HTTPS URL format
+    function isValidUrl(url) {
+      return url is string
+        && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidProduct(data) {
+      return hasOnlyAllowedFields([
+               'name', 'sku', 'description', 'price',
+               'categoryId', 'categoryName', 'images',
+               'inStock', 'featured', 'tags',
+               'createdAt', 'updatedAt'
+             ])
+        && hasRequiredFields([
+               'name', 'sku', 'description', 'price',
+               'categoryId', 'categoryName', 'images',
+               'inStock', 'featured', 'tags'
+             ])
+        && validStringLength(data, 'name', 1, 180)
+        && validStringLength(data, 'sku', 0, 64)
+        && validStringLength(data, 'description', 0, 5000)
+        && data.price is number && data.price >= 0
+        && validStringLength(data, 'categoryId', 1, 100)
+        && validStringLength(data, 'categoryName', 0, 120)
+        && isValidList(data.images, 15)
+        && data.inStock is bool
+        && data.featured is bool
+        && isValidList(data.tags, 20)
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidHiddenCategoryTombstone(data) {
+      return hasOnlyAllowedFields(['hidden', 'updatedAt'])
+        && data.hidden is bool
+        && data.hidden == true
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidCategory(data) {
+      return isValidHiddenCategoryTombstone(data)
+        || (hasOnlyAllowedFields([
+              'name', 'shortName', 'slug', 'description',
+              'subItems', 'icon', 'order', 'hidden', 'updatedAt'
+            ])
+            && hasRequiredFields([
+              'name', 'slug', 'description',
+              'subItems', 'icon', 'order', 'hidden'
+            ])
+            && validStringLength(data, 'name', 1, 120)
+            && isValidOptionalString(data, 'shortName', 0, 120)
+            && validStringLength(data, 'slug', 1, 120)
+            && validStringLength(data, 'description', 0, 2000)
+            && isValidList(data.subItems, 30)
+            && validStringLength(data, 'icon', 1, 64)
+            && data.order is number && data.order >= 0 && data.order <= 10000
+            && data.hidden is bool
+            && (!('updatedAt' in data) || data.updatedAt is timestamp));
+    }
+
+    function isValidSettings(data) {
+      return hasOnlyAllowedFields([
+               'instagramUrl', 'whatsappNumber',
+               'announcementText', 'storeEmail',
+               'storeAddress', 'updatedAt'
+             ])
+        && (!('instagramUrl' in data)
+            || (data.instagramUrl is string
+                && data.instagramUrl.size() <= 500
+                && (data.instagramUrl == '' || isValidUrl(data.instagramUrl))))
+        && (!('whatsappNumber' in data)
+            || (data.whatsappNumber is string
+                && data.whatsappNumber.size() <= 20
+                && data.whatsappNumber.matches('^[0-9]{0,20}$')))
+        && isValidOptionalString(data, 'announcementText', 0, 300)
+        && (!('storeEmail' in data)
+            || (data.storeEmail is string
+                && data.storeEmail.size() <= 160
+                && (data.storeEmail == '' || isValidEmail(data.storeEmail))))
+        && isValidOptionalString(data, 'storeAddress', 0, 500)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Admin registry: users can read only their own admin record;
+    // all client writes are denied (must be managed via Console/Admin SDK).
+    match /admins/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // Public product catalog; only verified admins can create, update, or delete.
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidProduct(request.resource.data);
+      allow update: if isAdmin()
+        && isValidProduct(request.resource.data)
+        && areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Public product categories; only verified admins can create, update, or delete.
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidCategory(request.resource.data);
+      allow update: if isAdmin() && isValidCategory(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Public store settings (e.g., settings/store); only verified admins can modify.
+    match /settings/{docId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidSettings(request.resource.data);
+      allow update: if isAdmin() && isValidSettings(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Default deny for all other collections and subcollections.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

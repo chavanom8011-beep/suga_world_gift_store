@@ -1,0 +1,306 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-serif: "Playfair Display", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", Inter, system-ui, -apple-system, sans-serif;
+
+  --color-cream: #FAF6F0;
+  --color-beige: #F2EAE1;
+  --color-blush: #F6E4E1;
+  --color-terracotta: #B85A4E;
+  --color-burgundy: #5A0B16;
+  --color-gold: #D9B15F;
+  --color-charcoal: #1F1A1C;
+  --color-muted: #6E6264;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: transparent;
+    color: #1F1A1C;
+    overflow-x: hidden;
+  }
+
+  html.dark {
+    background-color: transparent;
+    color: #F7F0E6;
+  }
+
+  body {
+    overflow-x: hidden;
+    min-height: 100vh;
+    background: transparent;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-serif);
+  }
+}
+
+/* ============================================================
+   Global Reverse-Parallax Textured Fabric Background
+   ============================================================ */
+.fabric-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  --fabric-parallax-y: 0px;
+}
+
+.fabric-layer {
+  position: absolute;
+  inset: 0;
+  background-image: url('/images/fabric-photo.png');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center calc(50% + var(--fabric-parallax-y));
+  transition: opacity 0.7s ease;
+  will-change: background-position, opacity;
+}
+
+/* Both themes use the same single photo; light mode only shifts it via CSS filter. */
+.fabric-layer--light {
+  opacity: 1;
+  filter: grayscale(1) invert(1) brightness(1.15) sepia(0.25) saturate(0.7);
+}
+
+.fabric-layer--dark {
+  opacity: 0;
+}
+
+.dark .fabric-layer--light {
+  opacity: 0;
+}
+
+.dark .fabric-layer--dark {
+  opacity: 1;
+}
+
+.fabric-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 90% 70% at 50% 45%,
+    rgba(242, 236, 225, 0) 42%,
+    rgba(120, 98, 76, 0.14) 100%
+  );
+  transition: background 0.7s ease;
+}
+
+.dark .fabric-vignette {
+  background: radial-gradient(
+    ellipse 90% 70% at 50% 45%,
+    rgba(10, 4, 6, 0) 36%,
+    rgba(8, 2, 4, 0.55) 100%
+  );
+}
+
+/* ============================================================
+   Frosted-Glass Surfaces (let the fabric show through)
+   Unlayered CSS so these intentionally win over solid Tailwind bg utilities.
+   ============================================================ */
+.glass-card,
+.glass-nav,
+.glass-pill,
+.glass-input,
+.glass-soft {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: rgba(217, 177, 95, 0.34);
+  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.glass-card {
+  background-color: rgba(255, 251, 245, 0.58);
+  box-shadow: 0 10px 34px -18px rgba(31, 26, 28, 0.22);
+}
+
+.glass-nav {
+  background-color: rgba(248, 242, 234, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 30px -22px rgba(31, 26, 28, 0.25);
+}
+
+.glass-pill {
+  background-color: rgba(255, 251, 245, 0.72);
+  border-color: rgba(217, 177, 95, 0.4);
+}
+
+.glass-input {
+  background-color: rgba(255, 252, 247, 0.62);
+  border-color: rgba(217, 177, 95, 0.3);
+}
+
+.glass-soft {
+  background-color: rgba(255, 251, 245, 0.42);
+  border-color: rgba(217, 177, 95, 0.24);
+}
+
+.dark .glass-card {
+  background-color: rgba(26, 9, 13, 0.56);
+  border-color: rgba(217, 177, 95, 0.28);
+  box-shadow: 0 16px 44px -22px rgba(0, 0, 0, 0.8);
+}
+
+.dark .glass-nav {
+  background-color: rgba(20, 7, 11, 0.72);
+  border-color: rgba(217, 177, 95, 0.24);
+}
+
+.dark .glass-pill {
+  background-color: rgba(42, 12, 20, 0.66);
+  border-color: rgba(217, 177, 95, 0.34);
+}
+
+.dark .glass-input {
+  background-color: rgba(26, 9, 13, 0.58);
+  border-color: rgba(217, 177, 95, 0.26);
+}
+
+.dark .glass-soft {
+  background-color: rgba(26, 9, 13, 0.42);
+  border-color: rgba(217, 177, 95, 0.2);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(242, 236, 225, 0.5);
+}
+html.dark ::-webkit-scrollbar-track {
+  background: rgba(26, 9, 13, 0.5);
+}
+::-webkit-scrollbar-thumb {
+  background: #D8CCC3;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #2C2124;
+  border: 2px solid transparent;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #5A0B16;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #D9B15F;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ============================================================
+   Product Like Heart Checkbox (Uiverse.io by catraco)
+   ============================================================ */
+.sw-heart-container {
+  --heart-color: rgb(255, 91, 137);
+  position: relative;
+  width: 50px;
+  height: 50px;
+  transition: 0.3s;
+}
+
+.sw-heart-container .sw-heart-checkbox {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  z-index: 20;
+  cursor: pointer;
+}
+
+.sw-heart-container .sw-heart-svg-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.sw-heart-container .sw-heart-svg-outline,
+.sw-heart-container .sw-heart-svg-filled {
+  fill: var(--heart-color);
+  position: absolute;
+}
+
+.sw-heart-container .sw-heart-svg-outline {
+  width: 24px;
+  height: 24px;
+  opacity: 0.9;
+}
+
+.sw-heart-container .sw-heart-svg-filled {
+  width: 24px;
+  height: 24px;
+  animation: sw-keyframes-svg-filled 1s;
+  display: none;
+}
+
+.sw-heart-container .sw-heart-svg-celebrate {
+  position: absolute;
+  animation: sw-keyframes-svg-celebrate 0.5s;
+  animation-fill-mode: forwards;
+  display: none;
+  stroke: var(--heart-color);
+  fill: var(--heart-color);
+  stroke-width: 2px;
+}
+
+.sw-heart-container .sw-heart-checkbox:checked ~ .sw-heart-svg-container .sw-heart-svg-filled {
+  display: block;
+}
+
+.sw-heart-container .sw-heart-checkbox:checked ~ .sw-heart-svg-container .sw-heart-svg-celebrate {
+  display: block;
+}
+
+/* Keep the outline faintly visible underneath the filled heart */
+.sw-heart-container[data-liked='true'] .sw-heart-svg-outline {
+  opacity: 0.2;
+}
+
+@keyframes sw-keyframes-svg-filled {
+  0% {
+    transform: scale(0);
+  }
+
+  25% {
+    transform: scale(1.2);
+  }
+
+  50% {
+    transform: scale(1);
+    filter: brightness(1.5);
+  }
+}
+
+@keyframes sw-keyframes-svg-celebrate {
+  0% {
+    transform: scale(0);
+  }
+
+  50% {
+    opacity: 1;
+    filter: brightness(1.5);
+  }
+
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+    display: none;
+  }
+}
